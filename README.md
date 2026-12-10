@@ -26,9 +26,37 @@ Projekt udostępnia prosty panel WWW (z własnego punktu dostępu WiFi na ESP32-
 
 ---
 
-## Połączenia sprzętowe (ESP32-C3 ↔ L298N)
+## Połączenia sprzętowe i schemat (ESP32-C3 + Przetwornica + L298N)
 
-> **Uwaga:** Przed podłączeniem `ENA` do `GPIO 4` należy **zdjąć zworkę 5V/ENA** na module L298N oraz połączyć masy (`GND`) obu układów.
+### Schemat ideowy połączeń
+
+```text
+  [ Zasilanie 5V (USB / Powerbank) ]
+        │                    │
+        │                    ▼
+        │        [ Przetwornica Step-Up ]  (np. ustawiona na 8V–12V; uwaga: LM2596 to step-down,
+        │          IN+          OUT+        do podnoszenia z 5V stosuje się np. XL6009 / MT3608)
+        │           │            │
+        ▼           ▼            ▼
+  [ ESP32-C3 ]     GND ──────► [ L298N: zacisk śrubowy +12V / GND ]
+   (logika 3.3V)                 │  Zworka 5V-EN (nad +12V/GND): ZAŁOŻONA dla 7V–12V
+                                 │  (stabilizator 78M05 na płytce wytwarza wtedy 5V dla logiki)
+                                 │
+   GPIO 4 ──► [ Konwerter ] ──► ENA   (zworka ENA-+5V: ZDJĘTA!)
+   GPIO 5 ──► [ poziomów  ] ──► IN1
+   GPIO 6 ──► [ 3.3V -> 5V] ──► IN2
+   GND    ────────────────────► GND   (OBOWIĄZKOWA wspólna masa ESP32-C3, przetwornicy i L298N!)
+                                 │
+                              OUT1, OUT2 ──► [ Soczewki LCD (obie równolegle) ]
+```
+
+> **Ważne o poziomach `3.3V` vs `5V` i zworkach na czerwonej płytce L298N:**
+> 1. **Napięcie logiki (`3.3V` z ESP32-C3 na wejścia `ENA / IN1 / IN2`):** Według noty katalogowej ST L298N minimalne napięcie stanu wysokiego wynosi `Vih = 2.3 V` (przy `Vss = 5 V`), więc w oryginalnym układzie `3.3 V` powinno wystarczyć. W części modułów/klonów lub przy zasilaniu `Vss > 5 V` próg bywa jednak wyższy — wtedy między `GPIO 4/5/6` a `ENA/IN1/IN2` zastosuj konwerter poziomów `3.3V → 5V` (np. `74AHCT125` lub układ na `BSS138`).
+> 2. **Zworka `5V-EN` (pozioma nad zaciskami `+12V` i `GND`):**
+>    - Przy zasilaniu `+12V` z przetwornicy napięciem **`7 V – 12 V`**: **zostaw zworkę założoną** (wbudowany stabilizator `78M05` zasili logikę L298N napięciem `5 V`; z zacisku `+5V` można wtedy zasilić stronę `HV` konwertera poziomów).
+>    - Jeśli podajesz na zacisk `+12V` tylko **`5 V`**: `78M05` ma spadek ~`2 V`, więc logika dostanie zaledwie ~`3 V` i mostek nie ruszy! W takim przypadku należy **zdjąć zworkę `5V-EN`** i podać stabilne `5 V` bezpośrednio na zacisk **`+5V`** (a przy okazji pamiętać, że sam mostek L298N ma ~`1.8–2.5 V` spadku napięcia na wyjściu `OUT1/OUT2`).
+> 3. **Zworka `ENA` (pionowa nad pinem `ENA`):** Zdejmij ją przed podpięciem `GPIO 4`. *(Do szybkiego testu samego trybu `ACTIVE_DISCHARGE` możesz ją tymczasowo zostawić na `+5V` — wtedy `ENA` ma pewne `5 V` na stałe, a `IN1=0, IN2=0` nadal zwiera wyjścia do `0 V` przy `0%`).*
+> 4. **Zworka `ENB` i piny `IN3 / IN4 / OUT3 / OUT4`:** Kanał B jest nieużywany (zworkę `ENB` można zostawić zdjętą).
 
 | Sygnał | Pin ESP32-C3 | Pin L298N | Opis |
 | :--- | :--- | :--- | :--- |
@@ -38,6 +66,12 @@ Projekt udostępnia prosty panel WWW (z własnego punktu dostępu WiFi na ESP32-
 | Wyjście na soczewki | — | `OUT1`, `OUT2` | Obie soczewki LCD podłączone do kanału A |
 | Dioda statusowa | `GPIO 8` | — | Wbudowana dioda LED płytki ESP32-C3 |
 | Masa | `GND` | `GND` | Wspólna masa zasilania i logiki |
+
+### Diagnostyka oscyloskopem (dlaczego na `OUT1/OUT2` może być `0 V`?)
+
+- **Po starcie ESP32-C3 przyciemnienie wynosi `0%`:** wszystkie piny (`ENA`, `IN1`, `IN2`) są celowo w stanie `0 V`. Aby zobaczyć przebieg AC/PWM na oscyloskopie, połącz się z WiFi `iSunglasses`, otwórz `http://192.168.4.1` i przesuń suwak powyżej `0%`.
+- **Sondowanie różnicowe / masa oscyloskopu:** nie podpinaj krokodylka masy sondy oscyloskopowej do `OUT1` lub `OUT2`, jeśli ESP32/L298N są zasilane z komputera przez USB! Mierz `OUT1` względem `GND` na kanale 1 i `OUT2` względem `GND` na kanale 2 (funkcja `MATH: CH1 - CH2`), żeby nie zrobić zwarcia przez masę uziemioną w PC/oscyloskopie.
+- **Sprawdź napięcia wejściowe mostka:** zmierz multimetrem `Vss` (zacisk `+5V` względem `GND` — musi być `4.5–5.5 V`) oraz napięcie na zacisku `+12V` (zalecane min. `7–9 V` po przetwornicy).
 
 ### Sygnalizacja diody LED (`GPIO 8`)
 
