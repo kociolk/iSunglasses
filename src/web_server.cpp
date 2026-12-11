@@ -65,19 +65,17 @@ void SunglassesWebServer::handlePostControl() {
   } else {
     const int32_t tint = parseIntArg(_server, "tint", -1);
     const int32_t enabled = parseIntArg(_server, "enabled", -1);
-    const int32_t pwmFreq = parseIntArg(_server, "pwmFreq", -1);
-    const int32_t acFreq = parseIntArg(_server, "acFreq", -1);
-    const int32_t driveMode = parseIntArg(_server, "driveMode", -1);
-    const int32_t maxDuty = parseIntArg(_server, "maxDuty", -1);
+    const int32_t freq = parseIntArg(_server, "freq", -1);
+    const int32_t maxPhase = parseIntArg(_server, "maxPhase", -1);
+    const int32_t curveMode = parseIntArg(_server, "curveMode", -1);
     const int32_t timeoutMin = parseIntArg(_server, "timeoutMin", -1);
 
     _driver.applyPartialConfig(
         static_cast<int>(tint),
         static_cast<int>(enabled),
-        pwmFreq,
-        acFreq,
-        static_cast<int>(driveMode),
-        static_cast<int>(maxDuty),
+        freq,
+        static_cast<int>(maxPhase),
+        static_cast<int>(curveMode),
         static_cast<int>(timeoutMin));
   }
 
@@ -87,20 +85,20 @@ void SunglassesWebServer::handlePostControl() {
 
 String SunglassesWebServer::buildStateJson() const {
   const LensStatus st = _driver.getStatus();
-  char buf[280];
+  char buf[320];
   snprintf(buf, sizeof(buf),
-           "{\"enabled\":%s,\"tint\":%u,\"effDuty\":%u,\"rampedTint\":%u,"
-           "\"pwmFreq\":%lu,\"acFreq\":%u,\"driveMode\":%u,\"maxDuty\":%u,"
+           "{\"enabled\":%s,\"tint\":%u,\"rampedTint\":%u,\"phaseDeg\":%.1f,"
+           "\"rmsPct\":%.1f,\"freq\":%u,\"maxPhase\":%u,\"curveMode\":%u,"
            "\"timeoutMin\":%u,\"remSec\":%lu,\"active\":%s,\"timedOut\":%s,"
            "\"watchdog\":%s,\"cycles\":%lu}",
            st.config.enabled ? "true" : "false",
            st.config.tintPct,
-           st.effectiveDutyPct,
            st.rampedTintPct,
-           static_cast<unsigned long>(st.config.pwmFreqHz),
-           st.config.acFreqHz,
-           static_cast<unsigned>(st.config.driveMode),
-           st.config.maxDutyPct,
+           static_cast<double>(st.phaseDeciDeg) / 10.0,
+           static_cast<double>(st.rmsMilliPct) / 10.0,
+           st.config.carrierFreqHz,
+           st.config.maxPhaseDeg,
+           static_cast<unsigned>(st.config.curveMode),
            st.config.timeoutMin,
            static_cast<unsigned long>(st.remainingSec),
            st.outputActive ? "true" : "false",

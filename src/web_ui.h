@@ -8,7 +8,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>iSunglasses — Sterownik LCD</title>
+  <title>iSunglasses — Sterownik LCD 100 Hz</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -247,6 +247,12 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
     button:hover { border-color: var(--accent); }
 
+    .presets button.is-selected {
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
     .btn-stop {
       width: 100%;
       margin-top: 0.75rem;
@@ -259,7 +265,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     .metrics {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 0.6rem;
+      gap: 0.65rem;
       margin-top: 0.9rem;
       padding-top: 0.85rem;
       border-top: 1px solid var(--border);
@@ -279,7 +285,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
     .field-grid {
       display: grid;
-      gap: 0.9rem;
+      gap: 0.95rem;
       margin-top: 0.9rem;
     }
 
@@ -302,7 +308,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     <header class="card">
       <div>
         <h1>iSunglasses</h1>
-        <div class="sub">Sterowanie AC soczewek LCD (L298N)</div>
+        <div class="sub">Sterowanie fazowe 100 Hz · PWM1 / PWM2 (L298N)</div>
       </div>
       <span id="statusBadge" class="badge">Łączenie...</span>
     </header>
@@ -326,61 +332,62 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
       <div class="metrics">
         <div>
-          <div class="sub">Efektywne PWM</div>
-          <div id="effDuty" class="metric-val">0%</div>
+          <div class="sub">Przesunięcie fazy</div>
+          <div id="phaseInfo" class="metric-val">0.0&deg;</div>
+        </div>
+        <div>
+          <div class="sub">Względne V<sub>RMS</sub></div>
+          <div id="rmsInfo" class="metric-val">0.0% Vpk</div>
+        </div>
+        <div>
+          <div class="sub">Nośna PWM1 / PWM2</div>
+          <div id="freqInfo" class="metric-val">100 Hz (10.0 ms)</div>
+        </div>
+        <div>
+          <div class="sub">Składowa DC (sprzęt.)</div>
+          <div class="metric-val">0.00 V (50% / 50%)</div>
         </div>
         <div>
           <div class="sub">Auto-wyłączenie</div>
           <div id="remTime" class="metric-val">--:--</div>
         </div>
         <div>
-          <div class="sub">Nośna PWM / AC</div>
-          <div id="freqInfo" class="metric-val">2000 Hz / 60 Hz</div>
-        </div>
-        <div>
-          <div class="sub">Symetria AC</div>
+          <div class="sub">Wykonane cykle</div>
           <div id="cycleInfo" class="metric-val">0 cykli</div>
         </div>
       </div>
     </section>
 
     <details class="card">
-      <summary>Testy PWM i ochrona przed wypalaniem</summary>
+      <summary>Parametry nośnej (100 Hz), fazy i ochrony LCD</summary>
       <div class="field-grid">
         <div>
           <div class="field-row">
-            <label for="driveMode">Tryb mostka L298N</label>
+            <label for="freqSlider">Częstotliwość nośna (PWM1 / PWM2)</label>
+            <span id="freqVal" class="metric-val">100 Hz</span>
           </div>
-          <select id="driveMode" style="width:100%;margin-top:0.35rem;">
-            <option value="0">Aktywne rozładowanie (PWM na IN1/IN2, ENA=1)</option>
-            <option value="1">Klasyczny Hi-Z (PWM na ENA, IN1/IN2 +/-)</option>
+          <input id="freqSlider" type="range" min="20" max="250" step="5" value="100">
+          <p class="note">Domyślnie 100 Hz (okres T = 10 ms) — brak migotania i niskie straty przełączania w soczewce Samsung SSG-3100GB.</p>
+        </div>
+
+        <div>
+          <div class="field-row">
+            <label for="maxPhaseSlider">Limit maks. przesunięcia fazy</label>
+            <span id="maxPhaseVal" class="metric-val">180&deg;</span>
+          </div>
+          <input id="maxPhaseSlider" type="range" min="30" max="180" step="5" value="180">
+          <p class="note">180&deg; = pełna przeciwfaza (maksymalne V<sub>RMS</sub> i wygaszenie). Obniż przy testach wyższego napięcia step-up.</p>
+        </div>
+
+        <div>
+          <div class="field-row">
+            <label for="curveMode">Krzywa regulacji suwaka</label>
+          </div>
+          <select id="curveMode" style="width:100%;margin-top:0.35rem;">
+            <option value="0">Liniowa faza (0&deg;&ndash;180&deg;, zalecana dla TN LCD)</option>
+            <option value="1">Liniowe V_RMS (proporcjonalnie do napięcia skutecznego)</option>
           </select>
-          <p class="note">Tryb aktywny zwiera soczewkę do 0V w fazie OFF, usuwając ładunek pojemnościowy.</p>
-        </div>
-
-        <div>
-          <div class="field-row">
-            <label for="pwmFreqSlider">Częstotliwość PWM (testowa)</label>
-            <span id="pwmFreqVal" class="metric-val">2000 Hz</span>
-          </div>
-          <input id="pwmFreqSlider" type="range" min="100" max="20000" step="100" value="2000">
-        </div>
-
-        <div>
-          <div class="field-row">
-            <label for="acFreqSlider">Odwracanie polaryzacji AC</label>
-            <span id="acFreqVal" class="metric-val">60 Hz</span>
-          </div>
-          <input id="acFreqSlider" type="range" min="10" max="250" step="5" value="60">
-          <p class="note">Zapobiega składowej DC i wypalaniu LCD (&ge;60 Hz eliminuje migotanie).</p>
-        </div>
-
-        <div>
-          <div class="field-row">
-            <label for="maxDutySlider">Limit maks. wypełnienia PWM</label>
-            <span id="maxDutyVal" class="metric-val">85%</span>
-          </div>
-          <input id="maxDutySlider" type="range" min="20" max="100" step="5" value="85">
+          <p class="note">Przy krzywej fazowej V<sub>RMS</sub> rośnie jak &radic;(faza/180&deg;), co szybko pokonuje próg zadziałania molekuł LCD.</p>
         </div>
 
         <div>
@@ -389,6 +396,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
             <span id="timeoutVal" class="metric-val">30 min</span>
           </div>
           <input id="timeoutSlider" type="range" min="0" max="120" step="5" value="30">
+          <p class="note">Po upływie czasu sterownik automatycznie rozładowuje soczewkę do 0 V (0 = bez limitu).</p>
         </div>
       </div>
     </details>
@@ -397,25 +405,27 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   <script>
     const tintSlider = document.getElementById('tintSlider');
     const tintLabel = document.getElementById('tintLabel');
-    const pwmFreqSlider = document.getElementById('pwmFreqSlider');
-    const pwmFreqVal = document.getElementById('pwmFreqVal');
-    const acFreqSlider = document.getElementById('acFreqSlider');
-    const acFreqVal = document.getElementById('acFreqVal');
-    const maxDutySlider = document.getElementById('maxDutySlider');
-    const maxDutyVal = document.getElementById('maxDutyVal');
+    const freqSlider = document.getElementById('freqSlider');
+    const freqVal = document.getElementById('freqVal');
+    const maxPhaseSlider = document.getElementById('maxPhaseSlider');
+    const maxPhaseVal = document.getElementById('maxPhaseVal');
+    const curveModeSel = document.getElementById('curveMode');
     const timeoutSlider = document.getElementById('timeoutSlider');
     const timeoutVal = document.getElementById('timeoutVal');
-    const driveModeSel = document.getElementById('driveMode');
     const stopBtn = document.getElementById('stopBtn');
     const statusBadge = document.getElementById('statusBadge');
-    const effDutyEl = document.getElementById('effDuty');
-    const remTimeEl = document.getElementById('remTime');
+    const phaseInfoEl = document.getElementById('phaseInfo');
+    const rmsInfoEl = document.getElementById('rmsInfo');
     const freqInfoEl = document.getElementById('freqInfo');
+    const remTimeEl = document.getElementById('remTime');
     const cycleInfoEl = document.getElementById('cycleInfo');
+    const presetBtns = Array.from(document.querySelectorAll('[data-tint]'));
 
-    const sliders = [tintSlider, pwmFreqSlider, acFreqSlider, maxDutySlider, timeoutSlider];
+    const sliders = [tintSlider, freqSlider, maxPhaseSlider, timeoutSlider];
     let isInteracting = false;
     let sendTimer = null;
+    let ctrlSeq = 0;
+    let inFlightCtrl = 0;
 
     function syncRangeVisual(el) {
       el.style.setProperty('--attr-min', el.min || 0);
@@ -431,16 +441,21 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     }
 
     function updateLocalLabels() {
-      tintLabel.textContent = `${tintSlider.value}%`;
-      tintSlider.setAttribute('aria-valuetext', `${tintSlider.value} procent`);
-      pwmFreqVal.textContent = `${pwmFreqSlider.value} Hz`;
-      acFreqVal.textContent = `${acFreqSlider.value} Hz`;
-      maxDutyVal.textContent = `${maxDutySlider.value}%`;
+      const tint = Number(tintSlider.value);
+      tintLabel.textContent = `${tint}%`;
+      tintSlider.setAttribute('aria-valuetext', `${tint} procent`);
+      freqVal.textContent = `${freqSlider.value} Hz`;
+      maxPhaseVal.textContent = `${maxPhaseSlider.value}\u00b0`;
       timeoutVal.textContent = Number(timeoutSlider.value) === 0 ? 'Wył.' : `${timeoutSlider.value} min`;
+      presetBtns.forEach((btn) => {
+        btn.classList.toggle('is-selected', Number(btn.dataset.tint) === tint);
+      });
       sliders.forEach(syncRangeVisual);
     }
 
     async function postControl(params) {
+      const seq = ++ctrlSeq;
+      inFlightCtrl++;
       try {
         const body = new URLSearchParams(params);
         const res = await fetch('/api/control', {
@@ -448,11 +463,14 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body
         });
-        if (res.ok) {
+        if (res.ok && seq === ctrlSeq) {
           const data = await res.json();
           applyState(data, true);
         }
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        inFlightCtrl = Math.max(0, inFlightCtrl - 1);
+      }
     }
 
     function scheduleSend(params) {
@@ -463,17 +481,18 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     function applyState(st, skipSlidersIfBusy) {
       if (!skipSlidersIfBusy || !isInteracting) {
         tintSlider.value = st.tint;
-        pwmFreqSlider.value = st.pwmFreq;
-        acFreqSlider.value = st.acFreq;
-        maxDutySlider.value = st.maxDuty;
+        freqSlider.value = st.freq;
+        maxPhaseSlider.value = st.maxPhase;
+        curveModeSel.value = String(st.curveMode);
         timeoutSlider.value = st.timeoutMin;
-        driveModeSel.value = String(st.driveMode);
         updateLocalLabels();
       }
 
-      effDutyEl.textContent = `${st.effDuty}%`;
+      const periodMs = (1000 / Math.max(1, st.freq)).toFixed(1);
+      phaseInfoEl.textContent = `${Number(st.phaseDeg).toFixed(1)}\u00b0`;
+      rmsInfoEl.textContent = `${Number(st.rmsPct).toFixed(1)}% Vpk`;
+      freqInfoEl.textContent = `${st.freq} Hz (${periodMs} ms)`;
       remTimeEl.textContent = st.timeoutMin === 0 ? 'Bez limitu' : fmtTime(st.remSec);
-      freqInfoEl.textContent = `${st.pwmFreq} Hz / ${st.acFreq} Hz`;
       cycleInfoEl.textContent = `${st.cycles} cykli`;
 
       statusBadge.className = 'badge';
@@ -492,53 +511,50 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     }
 
     async function pollState() {
-      if (isInteracting) return;
+      if (isInteracting || inFlightCtrl > 0) return;
+      const seqBefore = ctrlSeq;
       try {
         const res = await fetch('/api/state');
-        if (res.ok) applyState(await res.json(), true);
+        if (res.ok && seqBefore === ctrlSeq && !isInteracting && inFlightCtrl === 0) {
+          applyState(await res.json(), true);
+        }
       } catch (_) {
         statusBadge.textContent = 'Brak połączenia';
         statusBadge.className = 'badge danger';
       }
     }
 
-    tintSlider.addEventListener('input', () => {
-      isInteracting = true;
-      updateLocalLabels();
-      scheduleSend({ tint: tintSlider.value, enabled: Number(tintSlider.value) > 0 ? 1 : 0 });
-    });
-
-    tintSlider.addEventListener('change', () => {
-      clearTimeout(sendTimer);
-      isInteracting = false;
-      postControl({ tint: tintSlider.value, enabled: Number(tintSlider.value) > 0 ? 1 : 0 });
-    });
-
-    function bindTestSlider(el, key) {
+    function bindSlider(el, buildParams) {
       el.addEventListener('input', () => {
         isInteracting = true;
         updateLocalLabels();
-        scheduleSend({ [key]: el.value });
+        scheduleSend(buildParams(el.value));
       });
-      el.addEventListener('change', () => {
+      const commit = () => {
+        if (!isInteracting) return;
         clearTimeout(sendTimer);
         isInteracting = false;
-        postControl({ [key]: el.value });
-      });
+        postControl(buildParams(el.value));
+      };
+      el.addEventListener('change', commit);
+      el.addEventListener('pointercancel', () => { isInteracting = false; });
+      el.addEventListener('blur', () => { isInteracting = false; });
     }
 
-    bindTestSlider(pwmFreqSlider, 'pwmFreq');
-    bindTestSlider(acFreqSlider, 'acFreq');
-    bindTestSlider(maxDutySlider, 'maxDuty');
-    bindTestSlider(timeoutSlider, 'timeoutMin');
+    bindSlider(tintSlider, (v) => ({ tint: v, enabled: Number(v) > 0 ? 1 : 0 }));
+    bindSlider(freqSlider, (v) => ({ freq: v }));
+    bindSlider(maxPhaseSlider, (v) => ({ maxPhase: v }));
+    bindSlider(timeoutSlider, (v) => ({ timeoutMin: v }));
 
-    driveModeSel.addEventListener('change', () => {
-      postControl({ driveMode: driveModeSel.value });
+    curveModeSel.addEventListener('change', () => {
+      postControl({ curveMode: curveModeSel.value });
     });
 
-    document.querySelectorAll('[data-tint]').forEach((btn) => {
+    presetBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const v = btn.dataset.tint;
+        clearTimeout(sendTimer);
+        isInteracting = false;
         tintSlider.value = v;
         updateLocalLabels();
         postControl({ tint: v, enabled: Number(v) > 0 ? 1 : 0 });
@@ -546,6 +562,8 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     });
 
     stopBtn.addEventListener('click', () => {
+      clearTimeout(sendTimer);
+      isInteracting = false;
       tintSlider.value = 0;
       updateLocalLabels();
       postControl({ stop: 1 });
@@ -553,7 +571,7 @@ const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
     updateLocalLabels();
     pollState();
-    setInterval(pollState, 2000);
+    setInterval(pollState, 1500);
   </script>
 </body>
 </html>
